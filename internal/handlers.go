@@ -8,6 +8,7 @@ import (
 	"github.com/err0rgod/eventflow/webhook"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"github.com/matoous/go-nanoid/v2"
 )
 
 
@@ -49,9 +50,73 @@ func addApplications(c *gin.Context) {
 		return
 	}
 
-	if err := database.AddApplications(body.Application, userId); err != nil {
+	appId, err := gonanoid.New()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error":"internal server error"})
+		return
+	}
+
+
+	if err := database.AddApplications(body.Application, userId, appId); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error":"could not add application"})
 		return
 	}
+	c.JSON(http.StatusOK, gin.H{"status":"ok","appId":appId})
+}
+
+
+func addWebhooks(c *gin.Context) {
+	session := sessions.Default(c)
+	userId, ok := session.Get("user_id").(string)
+	if !ok || userId == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error":"not logged in"})
+		return
+	}
+
+	var body struct {
+		WebhookUrl 		string	`json:"webhook"`
+		AppId 			string	`json:"app_id"`
+	}
+	if err := c.BindJSON(&body); err != nil || body.AppId == "" || body.WebhookUrl == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error":"invalid body"})
+		return
+	}
+
+	if err := database.GetAppIdByUserId(userId, body.AppId); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error":"action not allowed"})
+		return
+	}
+
+	if err := database.AddWebhooks(body.WebhookUrl, body.AppId); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error":"invalid request"})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"status":"ok"})
+}
+
+
+func publish(c *gin.Context) {
+	appId := c.Param("appId")
+	if _, err := c.GetRawData(); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error":"failed to read body"})
+		return
+	}
+
+	ok, err := database.AppExists(appId)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error":"lookup failed"})
+		return
+	}
+
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error":"app not found"})
+		return
+	}
+
+	urls, err := database.GetWebhookURLs(appId)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error":"lookup failed"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"urls":urls})
 }

@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/err0rgod/eventflow/internal/auth"
-	// "github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
@@ -29,6 +28,10 @@ func Setup() {
 
 	router.POST("/add", addApplications)
 
+	router.POST("/addwh", addWebhooks)
+
+	router.POST("/app/:appId", publish)
+	
 
 	log.Fatal(router.Run(":8001"))
 }

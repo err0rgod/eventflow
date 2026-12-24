@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	// "github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -46,18 +46,68 @@ func GetUser(userId string, password string) error {
 
 }
 
-func AddApplications(application string, userId string) error {
+func AddApplications(application string, userId string, appId string) error {
 
 	_, err := pool.Exec(context.Background(),
-		"insert into applications (application, user_id) values($1, $2)", application, userId)
+		"insert into applications (application, user_id, app_id) values($1, $2, $3)", application, userId, appId)
 	if err != nil {
 		return  err
 	}
 	return nil
 }
 
-// tables we need to make are users, applications, webhooks
+func AddWebhooks(webhookUrl string, appId string) error {
 
-// for the initial stage we need to make a func that can register a user and login after that
+	_, err := pool.Exec(context.Background(),
+		"insert into webhooks (webhook_url, app_id) values($1, $2)", webhookUrl, appId)
+	if err != nil {
+		return  err
+	}
+	return nil
+}
+
+func GetAppIdByUserId(userId string, appId string) error {
+	var app string
+	
+	err := pool.QueryRow(context.Background(),
+		"select app_id from applications where user_id=$1 and app_id = $2",userId, appId).Scan(&app)
+	if err != nil {
+		return  err
+	}
+	return  nil
+}
+
+func AppExists(appId string) (bool, error) {
+	var id string
+	err := pool.QueryRow(context.Background(),
+		"select app_id from applications where app_id = $1",appId).Scan(&id)
+
+	if err == pgx.ErrNoRows {
+		return false,nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return  true, nil
+}
 
 
+func GetWebhookURLs(appId string) ([]string, error) {
+	rows, err := pool.Query(context.Background(),
+		"select webhook_url from webhooks where app_id = $1", appId)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var urls []string
+	for rows.Next() {
+		var url string
+		if err := rows.Scan(&url); err != nil {
+			return nil, err
+		}
+		urls = append(urls, url)
+	}
+
+	return urls, rows.Err()
+}
