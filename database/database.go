@@ -2,8 +2,14 @@ package database
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
 	"log"
+	"net"
+	"net/url"
 
+	// "github.com/err0rgod/eventflow/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
@@ -11,6 +17,11 @@ import (
 
 var DB_URL = "postgres://postgres:root@localhost:5432/eventflow" 
 var pool *pgxpool.Pool
+
+type Webhook struct {
+	URL 	string
+	Secret	string
+}
 
 func SetupDB() {
 	var err error
@@ -56,14 +67,38 @@ func AddApplications(application string, userId string, appId string) error {
 	return nil
 }
 
-func AddWebhooks(webhookUrl string, appId string) error {
-
-	_, err := pool.Exec(context.Background(),
-		"insert into webhooks (webhook_url, app_id) values($1, $2)", webhookUrl, appId)
-	if err != nil {
-		return  err
+func AddWebhooks(webhookUrl string, appId string) (string, error) {
+	
+	u, err := url.Parse(webhookUrl)
+	secret := ""
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return  secret, errors.New("https only")
 	}
-	return nil
+
+	host := u.Hostname()
+	
+	if host == "localhost" {
+		return  secret, errors.New("Only public webhook urls accepted")
+	}
+	
+	if ip := net.ParseIP(host); ip != nil && (ip.IsPrivate() || ip.IsLoopback())  {
+		return  secret, errors.New("Only public webhook urls accepted")
+	}
+
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return secret, err
+	}
+
+	secret = base64.StdEncoding.EncodeToString(raw)
+
+	_, err = pool.Exec(context.Background(),
+		"insert into webhooks (webhook_url, app_id, sign_secret) values($1, $2, $3)", webhookUrl, appId, secret)
+	if err != nil {
+		return  "", err
+	}
+	
+	return secret, nil
 }
 
 func GetAppIdByUserId(userId string, appId string) error {
@@ -92,22 +127,22 @@ func AppExists(appId string) (bool, error) {
 }
 
 
-func GetWebhookURLs(appId string) ([]string, error) {
+func GetWebhookURLs(appId string) ([]Webhook, error) {
 	rows, err := pool.Query(context.Background(),
-		"select webhook_url from webhooks where app_id = $1", appId)
+		"select webhook_url, sign_secret from webhooks where app_id = $1", appId)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var urls []string
+	var webhook []Webhook
 	for rows.Next() {
-		var url string
-		if err := rows.Scan(&url); err != nil {
+		var hook Webhook
+		if err := rows.Scan(&hook.URL, &hook.Secret); err != nil {
 			return nil, err
 		}
-		urls = append(urls, url)
+		webhook = append(webhook, hook)
 	}
 
-	return urls, rows.Err()
+	return webhook, rows.Err()
 }

@@ -87,12 +87,12 @@ func addWebhooks(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error":"action not allowed"})
 		return
 	}
-
-	if err := database.AddWebhooks(body.WebhookUrl, body.AppId); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error":"invalid request"})
+	secret, err := database.AddWebhooks(body.WebhookUrl, body.AppId)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error":err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status":"ok"})
+	c.JSON(http.StatusOK, gin.H{"status":"ok", "sign":secret})
 }
 
 
