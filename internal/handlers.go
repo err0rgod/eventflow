@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/err0rgod/eventflow/database"
+	"github.com/err0rgod/eventflow/deliver"
 	"github.com/err0rgod/eventflow/webhook"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -58,7 +59,7 @@ func addApplications(c *gin.Context) {
 
 
 	if err := database.AddApplications(body.Application, userId, appId); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error":"could not add application"})
+		c.JSON(http.StatusBadRequest, gin.H{"error":"could not add application, DB error"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status":"ok","appId":appId})
@@ -97,7 +98,8 @@ func addWebhooks(c *gin.Context) {
 
 func publish(c *gin.Context) {
 	appId := c.Param("appId")
-	if _, err := c.GetRawData(); err != nil {
+	body, err := c.GetRawData()
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error":"failed to read body"})
 		return
 	}
@@ -118,5 +120,6 @@ func publish(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error":"lookup failed"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"urls":urls})
+	deliver.Send(body, urls)
+	c.JSON(http.StatusOK, gin.H{"status":"ok"})
 }

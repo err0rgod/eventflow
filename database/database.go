@@ -49,7 +49,7 @@ func GetUser(userId string, password string) error {
 func AddApplications(application string, userId string, appId string) error {
 
 	_, err := pool.Exec(context.Background(),
-		"insert into applications (application, user_id, app_id) values($1, $2, $3)", application, userId, appId)
+		"insert into applications ( application_name, user_id, app_id) values($1, $2, $3)", application, userId, appId)
 	if err != nil {
 		return  err
 	}
