@@ -23,7 +23,7 @@ var queue *asynq.Client
 // SetupRedis connects the enqueue client. Call it once at startup,
 // before any publish.
 func SetupRedis() {
-	queue = asynq.NewClient(asynq.RedisClientOpt{Addr: "localhost:6370"})
+	queue = asynq.NewClient(asynq.RedisClientOpt{Addr: getEnv("REDIS_ADDR", "localhost:6370")})
 }
 
 // EnqueueDelivery queues one delivery task. MaxRetry(5) means Asynq

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 
 	"github.com/err0rgod/eventflow/database"
 	"github.com/hibiken/asynq"
@@ -26,8 +27,12 @@ func HandleDeliverTask(ctx context.Context, t *asynq.Task) error {
 // StartWorker runs the Asynq worker that consumes delivery tasks from
 // Redis. It blocks, so callers should start it in its own goroutine.
 func StartWorker() {
+	addr := os.Getenv("REDIS_ADDR")
+	if addr == "" {
+		addr = "localhost:6370"
+	}
 	srv := asynq.NewServer(
-		asynq.RedisClientOpt{Addr: "localhost:6379"},
+		asynq.RedisClientOpt{Addr: addr},
 		asynq.Config{Concurrency: 10},
 	)
 	mux := asynq.NewServeMux()

@@ -14,6 +14,7 @@ import (
 	"log"
 	"net"
 	"net/url"
+	"os"
 
 	// "github.com/err0rgod/eventflow/database"
 	"github.com/jackc/pgx/v5"
@@ -21,7 +22,18 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-var DB_URL = "postgres://postgres:root@localhost:5432/eventflow"
+// DB_URL comes from DATABASE_URL. The fallback only exists for local
+// development; the server sets the real value in the service's
+// environment file.
+var DB_URL = getEnv("DATABASE_URL", "postgres://postgres:root@localhost:5432/eventflow")
+
+// getEnv reads an environment variable with a fallback for local dev.
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
 
 // pool is a shared set of Postgres connections. Handlers run
 // concurrently, so every query borrows a connection from the pool
