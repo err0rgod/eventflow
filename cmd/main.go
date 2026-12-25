@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/err0rgod/eventflow/database"
+	"github.com/err0rgod/eventflow/deliver"
 	server "github.com/err0rgod/eventflow/internal"
 )
 
@@ -10,5 +11,7 @@ import (
 func main() {
 
 	database.SetupDB()
+	database.SetupRedis()
+	go deliver.StartWorker()
 	server.Setup()
 }
