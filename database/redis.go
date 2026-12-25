@@ -2,6 +2,8 @@ package database
 
 import (
 	"encoding/json"
+	"os"
+	"strconv"
 
 	"github.com/hibiken/asynq"
 )
@@ -20,10 +22,30 @@ type DeliverPayload struct {
 
 var queue *asynq.Client
 
+// redisDB reads REDIS_DB so eventflow can use its own logical
+// database on a Redis server shared with other apps.
+func redisDB() int {
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return 0
+}
+
+// RedisOpt returns the connection settings shared by the enqueue
+// client and the worker, so both always hit the same Redis database.
+func RedisOpt() asynq.RedisClientOpt {
+	return asynq.RedisClientOpt{
+		Addr: getEnv("REDIS_ADDR", "localhost:6370"),
+		DB:   redisDB(),
+	}
+}
+
 // SetupRedis connects the enqueue client. Call it once at startup,
 // before any publish.
 func SetupRedis() {
-	queue = asynq.NewClient(asynq.RedisClientOpt{Addr: getEnv("REDIS_ADDR", "localhost:6370")})
+	queue = asynq.NewClient(RedisOpt())
 }
 
 // EnqueueDelivery queues one delivery task. MaxRetry(5) means Asynq
